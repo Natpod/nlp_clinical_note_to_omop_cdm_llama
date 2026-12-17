@@ -57,6 +57,18 @@ class Vocabulary:
                 if cid in self.concepts and (langs is None or int(r["language_concept_id"]) in langs):
                     self.synonyms.setdefault(cid, []).append(r["concept_synonym_name"])
 
+        # Tablas RELATIONSHIP y DOMAIN (estándar en la descarga de Athena): resuelven los
+        # concept_id de tipos de relación y de dominios para FACT_RELATIONSHIP.
+        self.relationships, self.domains = {}, {}
+        rpath = os.path.join(vocab_dir, "RELATIONSHIP.csv")
+        if os.path.exists(rpath):
+            for r in _read(rpath):
+                self.relationships[r["relationship_id"]] = {**r, "relationship_concept_id": int(r["relationship_concept_id"])}
+        dpath = os.path.join(vocab_dir, "DOMAIN.csv")
+        if os.path.exists(dpath):
+            for r in _read(dpath):
+                self.domains[r["domain_id"]] = {**r, "domain_concept_id": int(r["domain_concept_id"])}
+
     # --- consultas -----------------------------------------------------
     def standard_for(self, cid: int) -> int:
         c = self.concepts.get(cid)
@@ -73,6 +85,14 @@ class Vocabulary:
     def name(self, cid: int) -> str:
         c = self.concepts.get(cid)
         return c["concept_name"] if c else ""
+
+    def relationship_concept_id(self, relationship_id):
+        r = self.relationships.get(relationship_id)
+        return r["relationship_concept_id"] if r else None
+
+    def domain_concept_id(self, domain_id):
+        d = self.domains.get(domain_id)
+        return d["domain_concept_id"] if d else None
 
     def checksum(self) -> str:
         h = hashlib.sha256()

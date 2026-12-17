@@ -34,7 +34,7 @@ def main():
     from omop_nlp.pipeline import run
     report = run(cfg, base, llm, from_staging=a.from_staging, cdm_version=a.cdm_version)
     print(json.dumps({k: report[k] for k in ("mode", "cdm_version", "notes", "table_counts",
-                                             "deid_replacements", "unmapped_terms", "truncated_values") if k in report},
+                                             "deid_replacements", "unmapped_terms", "truncated_values", "relations") if k in report},
                      ensure_ascii=False, indent=2))
     dq_fail = [d for d in report["data_quality"] if d["status"] != "PASS"]
     print(f"Calidad de datos: {len(report['data_quality']) - len(dq_fail)}/{len(report['data_quality'])} checks PASS")
@@ -44,6 +44,10 @@ def main():
         for k, v in report["evaluation"].items():
             if isinstance(v, dict):
                 print(f"  Evaluación {k:12s} P={v['precision']:.3f} R={v['recall']:.3f} F1={v['f1']:.3f} (tp={v['tp']} fp={v['fp']} fn={v['fn']})")
+    if "relation_evaluation" in report:
+        for k, v in report["relation_evaluation"].items():
+            if isinstance(v, dict):
+                print(f"  Relaciones {k:12s} P={v['precision']:.3f} R={v['recall']:.3f} F1={v['f1']:.3f} (tp={v['tp']} fp={v['fp']} fn={v['fn']})")
     print("Salidas en:", os.path.join(base, cfg["paths"]["output_dir"]))
     return 1 if dq_fail else 0
 

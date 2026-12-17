@@ -6,13 +6,25 @@ columnas se validan contra la especificación oficial al cargar (writers.write_c
 CDM_VERSION = "5.4"
 CDM_VERSION_CONCEPT_ID = 756265   # 'OMOP CDM Version 5.4.0': verificar en su Athena
 TABLES = ["person", "observation_period", "visit_occurrence", "note", "note_nlp", "condition_occurrence",
-          "drug_exposure", "measurement", "observation", "cdm_source"]
+          "drug_exposure", "measurement", "observation", "fact_relationship", "cdm_source"]
 
 EHR, NLP_TYPE = 32817, 32858
 UTF8, SPANISH = 32678, 4182511
 FAMILY_HX, HISTORY_OF = 4167217, 4214956
 VISIT = {"OP": 9202, "IP": 9201, "ER": 9203}
 GENDER = {"M": 8507, "F": 8532}
+
+# Relaciones extraídas -> (relationship_id origen->destino, relationship_id inverso) del vocabulario OMOP.
+RELATION_MAP = {"indication": ("May treat", "May be treated by"),
+                "adverse_effect": ("Causes", "Caused by"),
+                "due_to": ("Has due to", "Due to of")}
+# Respaldo si el vocabulario no trae RELATIONSHIP.csv / DOMAIN.csv (ids verificados en el
+# vocabulario OHDSI; ver vocab/PROVENANCE.md). Con un Athena completo se leen de sus tablas.
+FALLBACK_RELATIONSHIP_CONCEPTS = {"May treat": 44818734, "May be treated by": 44818832, "Causes": 45754811,
+                                  "Caused by": 45754810, "Has due to": 44818780, "Due to of": 44818878}
+FALLBACK_DOMAIN_CONCEPTS = {"Condition": 19, "Drug": 13, "Measurement": 21, "Observation": 27}
+TABLE_DOMAIN = {"condition_occurrence": "Condition", "drug_exposure": "Drug", "measurement": "Measurement",
+                "observation": "Observation"}
 
 
 def _modifiers(m):
@@ -28,12 +40,24 @@ def _modifiers(m):
     return ";".join(parts)
 
 
-def derive(stg, cfg):
+def _concept_ids(vocab):
+    """relationship_id -> concept_id y domain_id -> concept_id: del vocabulario si los trae."""
+    rel = {k: (vocab.relationship_concept_id(k) if vocab else None) or v
+           for k, v in FALLBACK_RELATIONSHIP_CONCEPTS.items()}
+    dom = {k: (vocab.domain_concept_id(k) if vocab else None) or v for k, v in FALLBACK_DOMAIN_CONCEPTS.items()}
+    src = "vocabulary" if vocab and all(vocab.relationship_concept_id(k) for k in FALLBACK_RELATIONSHIP_CONCEPTS) \
+        else "fallback"
+    return rel, dom, src
+
+
+def derive(stg, cfg, vocab=None, stats=None):
     """Devuelve ({tabla: [filas]}, [filas de procedencia])."""
     run = stg["stg_run"][0]
     out = {t: [] for t in TABLES}
     prov = []
     ids = {}
+    fact_of = {}      # mention_id -> (tabla, id de fila) del hecho clínico que la representa
+    nlp_of = {}       # mention_id -> note_nlp_id
 
     def nid(t):
         ids[t] = ids.get(t, 0) + 1
@@ -68,6 +92,7 @@ def derive(stg, cfg):
         seen = {}
         for m in by_note.get(n["note_source_id"], []):
             nlp_id = nid("note_nlp")
+            nlp_of[m["mention_id"]] = nlp_id
             out["note_nlp"].append({
                 "note_nlp_id": nlp_id, "note_id": note_id, "section_concept_id": 0, "snippet": m["snippet"],
                 "offset": str(m["offset_start"]), "lexical_variant": m["lexical_variant"],
@@ -76,7 +101,11 @@ def derive(stg, cfg):
                 "term_exists": "Y" if m["assertion"] in ("present", "history") else "N",
                 "term_temporal": m["temporal"], "term_modifiers": _modifiers(m)})
             if m["concept_id"]:
-                _clinical(out, prov, nid, m, pid, vid, date, seen, nlp_id)
+                fact = _clinical(out, prov, nid, m, pid, vid, date, seen, nlp_id)
+                if fact:
+                    fact_of[m["mention_id"]] = fact
+
+    _relations(out, stg.get("stg_relation", []), fact_of, nlp_of, vocab, stats)
 
     for i, v in enumerate(persons.values(), 1):
         out["observation_period"].append({"observation_period_id": i, "person_id": v["id"],
@@ -140,3 +169,39 @@ def _clinical(out, prov, nid, m, pid, vid, date, seen, nlp_id):
         out[table].append({f"{table}_id": rid, **{k: v for k, v in row.items() if v is not None}})
         seen[key] = rid
     prov.append({"cdm_table": table, "cdm_row_id": seen[key], "note_nlp_id": nlp_id})
+    # Los antecedentes FAMILIARES son hechos de otra persona: nunca son extremo de una relación del paciente.
+    return None if (table == "observation" and a == "family") else (table, seen[key])
+
+
+def _relations(out, relations, fact_of, nlp_of, vocab, stats):
+    """stg_relation -> FACT_RELATIONSHIP (ambas direcciones, como en el vocabulario OMOP) +
+    anotación en NOTE_NLP.term_modifiers de la mención origen.
+
+    Sólo se materializa si los DOS extremos generaron un hecho clínico (p. ej. «paracetamol si
+    fiebre»: la fiebre es hipotética, no hay condition_occurrence -> la relación queda sólo en staging)."""
+    rel_cid, dom_cid, src = _concept_ids(vocab)
+    nlp_rows = {r["note_nlp_id"]: r for r in out["note_nlp"]}
+    done = set()
+    n_rows = 0
+    for r in sorted(relations, key=lambda r: r["relation_id"]):
+        fwd, rev = RELATION_MAP[r["relation_type"]]
+        h, t = r["mention_id_1"], r["mention_id_2"]
+        hrow = nlp_rows.get(nlp_of.get(h))
+        if hrow is not None:
+            hrow["term_modifiers"] += f";rel={r['relation_type']}>note_nlp:{nlp_of.get(t, 0)}"
+        if h not in fact_of or t not in fact_of or fact_of[h] == fact_of[t]:
+            continue
+        (t1, f1), (t2, f2) = fact_of[h], fact_of[t]
+        for (ta, fa, tb, fb, rid) in ((t1, f1, t2, f2, fwd), (t2, f2, t1, f1, rev)):
+            key = (ta, fa, tb, fb, rid)
+            if key in done:
+                continue
+            done.add(key)
+            out["fact_relationship"].append({
+                "domain_concept_id_1": dom_cid[TABLE_DOMAIN[ta]], "fact_id_1": fa,
+                "domain_concept_id_2": dom_cid[TABLE_DOMAIN[tb]], "fact_id_2": fb,
+                "relationship_concept_id": rel_cid[rid]})
+            n_rows += 1
+    if stats is not None:
+        stats["fact_relationship_rows"] = n_rows
+        stats["relationship_ids_from"] = src

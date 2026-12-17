@@ -1,7 +1,8 @@
 # Prototipo: notas clínicas → OMOP CDM v5.4 (local y air-gapped)
 
 Pipeline end-to-end que extrae diagnósticos, fármacos y mediciones de notas clínicas
-en **español** y los carga en un **OMOP CDM v5.4**, sin ninguna llamada de red.
+en **español**, y las **relaciones** entre ellos (indicación, efecto adverso, causa), y los carga
+en un **OMOP CDM v5.4** (incluida `FACT_RELATIONSHIP`), sin ninguna llamada de red.
 
 - **Cero dependencias**: solo la biblioteca estándar de Python ≥ 3.10 (SQLite incluido).
   En un entorno aislado eso significa que no hay que pasar paquetes por la frontera.
@@ -20,7 +21,7 @@ en **español** y los carga en un **OMOP CDM v5.4**, sin ninguna llamada de red.
 ```bash
 export OMOP_NLP_SALT='una-sal-larga-y-secreta'   # pseudonimización de person_source_value
 python3 run_pipeline.py --config config.json
-python3 -m unittest discover -s tests            # 33 tests (bloqueo de red, LLM falso, spec, re-derivación, proxy/mirror)
+python3 -m unittest discover -s tests            # 52 tests (bloqueo de red, LLM falso, spec, re-derivación, proxy/mirror, relaciones)
 
 # Re-derivar el CDM desde el staging, SIN volver a ejecutar el NLP
 # (cambio de versión del CDM o de las reglas de derivación):
@@ -31,10 +32,10 @@ Salidas en `output/`:
 
 | Fichero | Contenido |
 |---|---|
-| `staging/stg_run.csv`, `stg_note.csv`, `stg_mention.csv` | **Staging NLP**, independiente de la versión del CDM: notas desidentificadas y una fila por mención con todos sus atributos en columnas |
-| `cdm_v54/omop_cdm.sqlite` | Base CDM v5.4: `person`, `observation_period`, `visit_occurrence`, `note`, `note_nlp`, `condition_occurrence`, `drug_exposure`, `measurement`, `observation`, `cdm_source`, `concept` + `x_nlp_provenance` |
+| `staging/stg_run.csv`, `stg_note.csv`, `stg_mention.csv`, `stg_relation.csv` | **Staging NLP**, independiente de la versión del CDM: notas desidentificadas, una fila por mención con todos sus atributos en columnas y una fila por relación entre menciones |
+| `cdm_v54/omop_cdm.sqlite` | Base CDM v5.4: `person`, `observation_period`, `visit_occurrence`, `note`, `note_nlp`, `condition_occurrence`, `drug_exposure`, `measurement`, `observation`, `fact_relationship`, `cdm_source`, `concept`, `relationship`, `domain` + `x_nlp_provenance` |
 | `cdm_v54/csv/*.csv` | Exportación por tabla, lista para cargar en PostgreSQL o SQL Server |
-| `run_report.json` | Modo, versión del CDM, recuentos, valores truncados, checks de calidad, evaluación P/R/F1 y hash SHA-256 del vocabulario |
+| `run_report.json` | Modo, versión del CDM, recuentos, valores truncados, checks de calidad, evaluación P/R/F1 de entidades y de relaciones, y hash SHA-256 del vocabulario |
 | `unmapped_terms.csv` | Términos detectados que no están en el vocabulario, para curarlos (p. ej. con Usagi) |
 
 ## Arquitectura
@@ -57,7 +58,11 @@ Salidas en `output/`:
       │                    antecedente histórico, fármaco suspendido                       (context.py)
  6. NORMALIZACIÓN ─────── concepto fuente → "Maps to" → concepto estándar (p. ej. LOCAL_ES "DM2" → SNOMED 201826)
       │
- 7. STAGING ───────────── stg_note + stg_mention: contrato estable (omop_nlp/staging.py),
+ 6b. RELACIONES ───────── fármaco→diagnóstico (indicación, efecto adverso) y diagnóstico→causa,
+      │                    por reglas entre menciones vecinas de la misma frase; [opcional] el LLM
+      │                    local propone relaciones SOLO entre menciones ya ancladas    (relations.py)
+      │
+ 7. STAGING ───────────── stg_note + stg_mention + stg_relation: contrato estable (omop_nlp/staging.py),
       │                    independiente de la versión del CDM            ◄── --from-staging empieza aquí
  8. WRITER CDM <versión> ─ person, visit, NOTE_NLP y tablas clínicas según las reglas de abajo
       │                    (omop_nlp/writers/cdm54.py). Cada fila se valida contra la
@@ -88,12 +93,67 @@ enlazadas en `x_nlp_provenance` (`cdm_table`, `cdm_row_id`, `note_nlp_id`). En
 `NOTE_NLP.term_modifiers` se guardan la aserción, la sección, el método (diccionario, regex o LLM)
 y los disparadores, para poder auditar cada decisión.
 
+### Relaciones entre entidades → modelo relacional OMOP
+
+`omop_nlp/relations.py` extrae tres tipos de relación. La orientación es siempre la misma,
+aparezcan en el orden que aparezcan en el texto:
+
+| Tipo | Origen → destino | Ejemplos (reglas) | `FACT_RELATIONSHIP` (directa / inversa) |
+|---|---|---|---|
+| `indication` | fármaco → diagnóstico que trata | «HTA en tratamiento con enalapril» (R1), «paracetamol 1 g cada 8 h para la artrosis» (R2) | *May treat* / *May be treated by* |
+| `adverse_effect` | fármaco → problema que provoca | «hemorragia digestiva secundaria a ibuprofeno» (R3), «el ibuprofeno le provocó una hemorragia» (R4) | *Causes* / *Caused by* |
+| `due_to` | diagnóstico → diagnóstico causa | «fiebre secundaria a neumonía», «… en el contexto de …» (R5) | *Has due to* / *Due to of* |
+
+Criterios de las reglas (precisión antes que cobertura):
+
+- solo se relacionan menciones **vecinas** de la **misma frase**, mirando el texto que hay entre ellas;
+- una coordinación extiende la relación: «en tratamiento con enalapril e ibuprofeno» da dos indicaciones;
+- nunca se relaciona una mención **negada**, ni se crea una indicación para un fármaco **suspendido**;
+- el LLM local (opcional) recibe la lista numerada de menciones ya detectadas y solo puede elegir
+  pares entre ellas. Se descartan índices inexistentes, tipos desconocidos y dominios incoherentes
+  (p. ej. un fármaco como causa en `due_to`).
+
+Cómo se materializa en CDM v5.4 (`writers/cdm54.py`):
+
+- `FACT_RELATIONSHIP` enlaza los **hechos clínicos** derivados de las dos menciones
+  (`domain_concept_id` 19 Condition, 13 Drug, 21 Measurement o 27 Observation + el `*_id` de la fila),
+  en **las dos direcciones**, como hace el propio vocabulario OMOP.
+- La relación solo se materializa si **los dos extremos** generaron un hecho. «Paracetamol si
+  fiebre» queda en staging y en `NOTE_NLP`, pero la fiebre es hipotética: no hay
+  `CONDITION_OCCURRENCE` con la que enlazar. Tampoco se enlazan antecedentes familiares, que son
+  hechos de otra persona.
+- La mención origen lleva en `NOTE_NLP.term_modifiers` la marca `rel=<tipo>>note_nlp:<id destino>`,
+  de modo que la relación también queda trazable a nivel de texto.
+- Los `relationship_concept_id` y `domain_concept_id` se leen de `RELATIONSHIP.csv` y `DOMAIN.csv`
+  (vienen en toda descarga de Athena). Si faltan, el writer usa identificadores de respaldo verificados
+  y el informe lo indica (`relations.vocabulary_source = fallback`).
+- QA añade checks específicos: cada `fact_id` existe en la tabla de su dominio, ambos hechos son de la
+  misma persona, no hay duplicados ni autorrelaciones, el `relationship_concept_id` está en
+  `RELATIONSHIP` y cada fila tiene su inversa.
+
+Consulta de ejemplo (sirve igual sobre las vistas de Hive o Impala en Cloudera):
+
+```sql
+SELECT d.drug_source_value, r.relationship_name, c.condition_source_value
+FROM fact_relationship f
+JOIN relationship r          ON r.relationship_concept_id = f.relationship_concept_id
+JOIN drug_exposure d         ON f.domain_concept_id_1 = 13 AND d.drug_exposure_id = f.fact_id_1
+JOIN condition_occurrence c  ON f.domain_concept_id_2 = 19 AND c.condition_occurrence_id = f.fact_id_2;
+```
+
+Otras estructuras relacionales del CDM v5.4 que este prototipo **no** rellena todavía:
+`*_event_id` + `*_event_field_concept_id` en `MEASUREMENT`/`OBSERVATION` (p. ej. un valor que
+modifica un diagnóstico) y `EPISODE`/`EPISODE_EVENT` (episodios de enfermedad o líneas de tratamiento,
+pensados sobre todo para oncología). Encajarían como reglas nuevas del writer sobre el mismo
+`stg_relation`, sin repetir el NLP.
+
 ## Resultados sobre los datos de demostración
 
-5 notas sintéticas, 67 anotaciones gold:
+6 notas sintéticas, 77 anotaciones gold de entidades y 7 de relaciones (`data/gold_relations.csv`):
 
-- 101/101 checks de calidad en PASS (la mayoría generados desde la especificación v5.4).
-- P = R = F1 = 1,00.
+- 113/113 checks de calidad en PASS (la mayoría generados desde la especificación v5.4).
+- Entidades: P = R = F1 = 1,00. Relaciones: P = R = F1 = 1,00 (6 materializadas en
+  `FACT_RELATIONSHIP` como 12 filas; la séptima tiene un extremo hipotético).
 
 **Esta cifra no es representativa**: las reglas se ajustaron sobre esas mismas notas.
 La evaluación sí cazó un error real durante el desarrollo: el separador de oraciones
@@ -153,6 +213,7 @@ omop_nlp/
   sections.py   secciones de informes españoles
   ner.py        diccionario, presión arterial, valores y unidades, posología, candidatos sin mapear
   context.py    negación, incertidumbre, familiar, histórico, suspendido
+  relations.py  relaciones entre menciones (reglas en español + LLM local opcional)
   llm.py        extractor LLM local opcional (stdlib urllib) con anclaje y normalización
   offline.py    guarda de red en el proceso
   netconfig.py  proxy/NO_PROXY/mirrors/CA corporativa (y el LLM nunca por proxy)
@@ -166,7 +227,7 @@ docs/           VERSIONADO_CDM.md, RED_PROXY_MIRROR.md
 tools/          vocabulario demo, notas sintéticas, filter_athena.py, fetch_assets.py + assets.json, fetch_cdm_spec.sh
 airgap/         make_bundle.sh, install_offline.sh, Dockerfile, llm_local.md
 cloudera/       job CML / edge node: Hive → NLP → tablas CDM en Hive (ver cloudera/README_CLOUDERA.md)
-tests/          33 tests unitarios y end-to-end
+tests/          52 tests unitarios y end-to-end
 ```
 
 ## Limitaciones y camino a producción
@@ -177,6 +238,7 @@ tests/          33 tests unitarios y end-to-end
 | Desidentificación | Regex | Regex + NER de PHI entrenado en local + revisión humana por muestreo; evaluar la fuga residual |
 | NER | Diccionario + reglas | Añadir un modelo clínico en español (transformer local o MedCAT) y/o el LLM local; conservar la normalización por vocabulario |
 | Contexto | NegEx/ConText con reglas | Ampliar disparadores con un corpus propio y validar sobre notas reales |
+| Relaciones | 3 tipos, reglas entre menciones vecinas de una frase | Más tipos (dosis↔fármaco, resultado↔diagnóstico vía `*_event_id`, `EPISODE`), relaciones entre frases y un modelo de extracción de relaciones evaluado sobre notas anotadas |
 | Fechas | Fecha de la nota | Expresiones temporales ("hace 3 meses") → fecha del evento; `*_end_date` reales |
 | Evaluación | 5 notas propias | ≥ 200 notas anotadas por clínicos (doble anotación, kappa); P/R/F1 por dominio y aserción |
 | Calidad | Checks mínimos | OHDSI DataQualityDashboard y Achilles. Son paquetes R: preparar un repositorio CRAN/GitHub local o una imagen Docker con todo preinstalado |

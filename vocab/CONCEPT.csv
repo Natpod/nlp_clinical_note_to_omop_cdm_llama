@@ -14,6 +14,8 @@ concept_id	concept_name	domain_id	vocabulary_id	concept_class_id	standard_concep
 437663	Fever	Condition	SNOMED	Clinical Finding	S	386661006	19700101	20991231	
 312437	Dyspnea	Condition	SNOMED	Clinical Finding	S	267036007	19700101	20991231	
 77670	Chest pain	Condition	SNOMED	Clinical Finding	S	29857009	19700101	20991231	
+80180	Osteoarthritis	Condition	SNOMED	Clinical Finding	S	396275006	19700101	20991231	
+192671	Gastrointestinal hemorrhage	Condition	SNOMED	Clinical Finding	S	74474003	19700101	20991231	
 4167217	Family history of clinical finding	Observation	SNOMED	Context-dependent	S	416471007	19700101	20991231	
 4214956	History of clinical finding in subject	Observation	SNOMED	Context-dependent	S	417662000	19700101	20991231	
 1503297	metformin	Drug	RxNorm	Ingredient	S	6809	19700101	20991231	

@@ -3,7 +3,8 @@
     "notes": "data/notes.csv",
     "vocab_dir": "vocab",
     "output_dir": "output",
-    "gold": "data/gold.csv"
+    "gold": "data/gold.csv",
+    "gold_relations": "data/gold_relations.csv"
   },
   "cdm_version": "5.4",
   "offline_strict": true,

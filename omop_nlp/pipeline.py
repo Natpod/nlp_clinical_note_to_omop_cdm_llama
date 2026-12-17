@@ -22,8 +22,9 @@ from .sections import find_sections, section_at
 from .vocab import Vocabulary
 
 
-def process_note(text, lexicon, llm=None):
-    """NLP de una nota (ya desidentificada). Devuelve (menciones_mapeadas, sin_mapear)."""
+def process_note(text, lexicon, llm=None, relations_out=None):
+    """NLP de una nota (ya desidentificada). Devuelve (menciones_mapeadas, sin_mapear).
+    Si se pasa la lista `relations_out`, se le añaden las relaciones extraídas (Relation)."""
     mentions = dictionary_match(text, lexicon)
     bp = blood_pressure(text)
     mentions = [m for m in mentions if not any(b.start <= m.start < b.end for b in bp)] + bp
@@ -37,6 +38,12 @@ def process_note(text, lexicon, llm=None):
     secs = find_sections(text)
     from .context import apply_context
     apply_context(text, mentions, lambda p: section_at(secs, p))
+    if relations_out is not None:
+        from .relations import extract_relations
+        rels = extract_relations(text, mentions)
+        if llm is not None:
+            rels += llm.relations(text, mentions, rels)
+        relations_out.extend(rels)
     return [m for m in mentions if m.concept_id], [m for m in mentions if not m.concept_id]
 
 
@@ -67,7 +74,7 @@ def extract(cfg, base_dir, vocab, staging_dir, llm=None, log=print):
 
     with open(p("notes"), encoding="utf-8", newline="") as f:
         notes = list(csv.DictReader(f))
-    stg_notes, stg_mentions, deid_counts = [], [], Counter()
+    stg_notes, stg_mentions, stg_relations, deid_counts = [], [], [], Counter()
     for n in notes:
         text = n["note_text"]
         if cfg.get("deid", True):
@@ -78,9 +85,17 @@ def extract(cfg, base_dir, vocab, staging_dir, llm=None, log=print):
                           "gender_source_value": n["gender"], "year_of_birth": int(n["year_of_birth"]),
                           "visit_source_value": n["visit_type"], "note_date": n["note_date"][:10],
                           "note_title": n["note_title"], "note_text": text, "run_id": run_id})
-        mapped, unmapped = process_note(text, lexicon, llm)
+        rels = []
+        mapped, unmapped = process_note(text, lexicon, llm, rels)
+        mids = {}
         for m in sorted(mapped + unmapped, key=lambda m: (m.start, m.concept_id)):
-            stg_mentions.append(_mention_row(len(stg_mentions) + 1, n["note_source_id"], m, text, run_id))
+            mids[id(m)] = len(stg_mentions) + 1
+            stg_mentions.append(_mention_row(mids[id(m)], n["note_source_id"], m, text, run_id))
+        for r in rels:
+            stg_relations.append({"relation_id": len(stg_relations) + 1, "note_source_id": n["note_source_id"],
+                                  "relation_type": r.type, "mention_id_1": mids[id(r.head)],
+                                  "mention_id_2": mids[id(r.tail)], "trigger": r.trigger,
+                                  "method": r.method, "run_id": run_id})
 
     staging.write(staging_dir, "stg_run", [{
         "run_id": run_id, "staging_version": staging.STAGING_VERSION, "etl_version": __version__,
@@ -88,7 +103,9 @@ def extract(cfg, base_dir, vocab, staging_dir, llm=None, log=print):
         "vocabulary_sha256": vocab.checksum(), "notes": len(notes)}])
     staging.write(staging_dir, "stg_note", stg_notes)
     staging.write(staging_dir, "stg_mention", stg_mentions)
-    log(f"Staging escrito en {staging_dir}: {len(stg_notes)} notas, {len(stg_mentions)} menciones")
+    staging.write(staging_dir, "stg_relation", stg_relations)
+    log(f"Staging escrito en {staging_dir}: {len(stg_notes)} notas, {len(stg_mentions)} menciones, "
+        f"{len(stg_relations)} relaciones")
     return {"deid_replacements": dict(deid_counts)}
 
 
@@ -115,7 +132,7 @@ def run(cfg, base_dir=".", llm=None, log=print, from_staging=None, cdm_version=N
         log("AVISO: el vocabulario actual difiere del usado en el NLP; la tabla concept no coincidirá "
             "con los concept_id del staging (re-ejecute el NLP o use el mismo vocabulario).")
 
-    from .qa import data_quality, evaluate, export_csv
+    from .qa import data_quality, evaluate, evaluate_relations, export_csv
     from .writers import write_cdm
     version = cdm_version or cfg.get("cdm_version", "5.4")
     cdm_dir = os.path.join(out_dir, "cdm_" + version_tag(version))
@@ -137,8 +154,15 @@ def run(cfg, base_dir=".", llm=None, log=print, from_staging=None, cdm_version=N
         "unmapped_terms": len(unmapped),
         "data_quality": data_quality(con, spec, wstats["tables"]),
     })
+    rels = stg["stg_relation"]
+    report["relations"] = {"extracted": dict(Counter(r["relation_type"] for r in rels)),
+                           "by_method": dict(Counter(r["method"] for r in rels)),
+                           "fact_relationship_rows": wstats.get("fact_relationship_rows", 0),
+                           "vocabulary_source": wstats.get("relationship_ids_from", "")}
     if cfg["paths"].get("gold") and os.path.exists(p("gold")):
         report["evaluation"] = evaluate(mentions, p("gold"))
+    if cfg["paths"].get("gold_relations") and os.path.exists(p("gold_relations")):
+        report["relation_evaluation"] = evaluate_relations(mentions, rels, p("gold_relations"))
     export_csv(con, os.path.join(cdm_dir, "csv"))
     with open(os.path.join(out_dir, "unmapped_terms.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

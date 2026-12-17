@@ -34,6 +34,10 @@ notas ──► NLP ──► STAGING NLP (independiente de la versión) ──�
   `route_concept_id`, `dose_unit_source_value`, `drug_status`, `nlp_system`, `run_id`.
   Hoy parte de esta información solo existe dentro del texto de `NOTE_NLP.term_modifiers`, y
   convertirla en columnas es requisito para todo lo demás.
+- **`stg_relation`** (staging v2, desde la v0.4.0): una fila por relación entre menciones
+  (`relation_type`, `mention_id_1` origen, `mention_id_2` destino, `trigger`, `method`). El writer
+  de cada versión decide cómo materializarla; en v5.4, `FACT_RELATIONSHIP`. Un staging v1 (sin
+  relaciones) se sigue leyendo: `stg_relation` se trata como vacía.
 - **Writers por versión** (`omop_nlp/writers/cdm54.py`, registrados en `omop_nlp/writers/__init__.py`): leen el staging y aplican las reglas
   de enrutado (Condition → `CONDITION_OCCURRENCE`, familiar → `OBSERVATION`…) con las columnas
   de esa versión.
@@ -168,7 +172,7 @@ Cada base `omop_cdm_vXX` debe poder reproducirse y auditarse:
 | 3 | `cml_job.py` escribe en `omop_cdm_v54_a`/`_b` y publica las vistas `omop_cdm` solo si los checks pasan; `--point-to` para volver atrás | ✅ Hecho. Probado con Spark local y metastore Hive embebido; **no en un clúster real** |
 | 4 | Vocabulario en base propia `omop_vocab_<versión>` | ✅ Básico: `--vocab-db`, y las vistas de vocabulario se conservan al cambiar de hueco |
 | 5 | Script de validación de la sección 4 (conteos y diff por concepto) | Pendiente |
-| 6 | `cdm_source.cdm_etl_reference` relleno automáticamente | Pendiente (hoy vacío) |
+| 6 | `cdm_source.cdm_etl_reference` relleno automáticamente | ✅ Hecho: versión del ETL, versión del staging y `run_id` |
 
 Orden recomendado: **1 → 2 → 3 → 4 → 5 → 6**. Los pasos 1 a 3 permiten añadir una versión del CDM
 sin volver a ejecutar el NLP ni afectar a los consumidores.

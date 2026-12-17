@@ -1,0 +1,9 @@
+relationship_id	relationship_name	is_hierarchical	defines_ancestry	reverse_relationship_id	relationship_concept_id
+Maps to	Non-standard to Standard map (OMOP)	0	0	Mapped from	44818977
+Mapped from	Standard to Non-standard map (OMOP)	0	0	Maps to	44818976
+May treat	May treat (NDF-RT)	1	0	May be treated by	44818734
+May be treated by	May be treated by (NDF-RT)	1	1	May treat	44818832
+Causes	Causes (SNOMED)	0	0	Caused by	45754811
+Caused by	Caused by (SNOMED)	0	0	Causes	45754810
+Has due to	Has due to (SNOMED)	0	0	Due to of	44818780
+Due to of	Due to of (SNOMED)	0	0	Has due to	44818878

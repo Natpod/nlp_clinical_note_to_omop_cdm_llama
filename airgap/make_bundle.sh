@@ -23,6 +23,10 @@ find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} +
 VOCAB_SRC="${1:-$ROOT/vocab}"
 mkdir -p "$OUT/vocab"
 for f in CONCEPT.csv CONCEPT_SYNONYM.csv CONCEPT_RELATIONSHIP.csv; do cp "$VOCAB_SRC/$f" "$OUT/vocab/"; done
+# Opcionales (Athena las trae): tipos de relación y dominios para FACT_RELATIONSHIP
+for f in RELATIONSHIP.csv DOMAIN.csv PROVENANCE.md; do
+  if [[ -f "$VOCAB_SRC/$f" ]]; then cp "$VOCAB_SRC/$f" "$OUT/vocab/"; fi
+done
 
 if [[ -n "${2:-}" ]]; then mkdir -p "$OUT/models" && cp "$2" "$OUT/models/"; fi
 

@@ -10,7 +10,9 @@ import os
 import sys
 
 csv.field_size_limit(sys.maxsize)
-STAGING_VERSION = "1"
+STAGING_VERSION = "2"
+# Versiones de staging que este código sabe leer. v1 = sin stg_relation (se lee como vacía).
+COMPATIBLE = {"1": ["stg_relation"], "2": []}
 
 SCHEMAS = {
     "stg_run": [("run_id", "string"), ("staging_version", "string"), ("etl_version", "string"),
@@ -30,6 +32,10 @@ SCHEMAS = {
                     ("route_concept_id", "bigint"), ("route_source_value", "string"),
                     ("dose_unit_source_value", "string"), ("drug_status", "string"),
                     ("triggers", "string"), ("run_id", "string")],
+    # v2: relaciones entre menciones (origen = mention_id_1, destino = mention_id_2)
+    "stg_relation": [("relation_id", "bigint"), ("note_source_id", "string"), ("relation_type", "string"),
+                     ("mention_id_1", "bigint"), ("mention_id_2", "bigint"), ("trigger", "string"),
+                     ("method", "string"), ("run_id", "string")],
 }
 TABLES = list(SCHEMAS)
 
@@ -74,10 +80,13 @@ def read(staging_dir, table):
 
 
 def read_all(staging_dir):
-    data = {t: read(staging_dir, t) for t in TABLES}
-    runs = data["stg_run"]
+    runs = read(staging_dir, "stg_run")
     if len(runs) != 1:
         raise ValueError(f"stg_run debe tener exactamente 1 fila (tiene {len(runs)})")
-    if runs[0]["staging_version"] != STAGING_VERSION:
-        raise ValueError(f"Staging v{runs[0]['staging_version']} incompatible con este código (v{STAGING_VERSION})")
+    ver = runs[0]["staging_version"]
+    if ver not in COMPATIBLE:
+        raise ValueError(f"Staging v{ver} incompatible con este código (lee v{', v'.join(sorted(COMPATIBLE))})")
+    data = {"stg_run": runs}
+    for t in TABLES[1:]:
+        data[t] = [] if t in COMPATIBLE[ver] else read(staging_dir, t)
     return data

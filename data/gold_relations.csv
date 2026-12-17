@@ -1,0 +1,8 @@
+note_source_id,relation_type,concept_id_1,concept_id_2
+2,indication,43013024,313217
+2,indication,1125315,437663
+6,indication,1177480,80180
+6,indication,1341927,320128
+6,adverse_effect,1177480,192671
+6,due_to,437663,255848
+6,indication,1125315,80180

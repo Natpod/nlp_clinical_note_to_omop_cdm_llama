@@ -66,3 +66,13 @@ note_source_id,domain,concept_id,assertion,value
 5,Measurement,3027018,present,88
 5,Measurement,3020891,present,36.8
 5,Drug,1154343,present,
+6,Condition,80180,present,
+6,Condition,320128,present,
+6,Condition,192671,present,
+6,Condition,437663,present,
+6,Condition,255848,present,
+6,Condition,312437,negated,
+6,Measurement,3000963,present,8.9
+6,Drug,1177480,present,
+6,Drug,1341927,present,
+6,Drug,1125315,present,

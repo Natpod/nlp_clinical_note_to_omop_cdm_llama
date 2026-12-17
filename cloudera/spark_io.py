@@ -20,7 +20,9 @@ from omop_nlp.writers import EXTENSION_TABLES, get_writer  # noqa: E402
 NOTE_COLS = ["note_source_id", "person_source_value", "gender", "year_of_birth",
              "visit_type", "note_date", "note_title", "note_text"]
 EXTENSION_SCHEMAS = {"x_nlp_provenance": [("cdm_table", "string"), ("cdm_row_id", "int"), ("note_nlp_id", "int")]}
-VOCAB_TABLES = ["concept", "concept_relationship", "concept_synonym"]
+VOCAB_TABLES = ["concept", "concept_relationship", "concept_synonym", "relationship", "domain"]
+# Opcionales en la carpeta de vocabulario (Athena siempre las trae; vocabularios antiguos de este proyecto no)
+OPTIONAL_VOCAB_TABLES = {"relationship", "domain"}
 
 
 def get_spark(app="omop-nlp"):
@@ -118,14 +120,24 @@ def load_vocabulary(spark, vocab_dir, db, version, fmt="parquet", location=None)
     """TSV de Athena -> tablas de vocabulario en su PROPIA base (p.ej. omop_vocab_20261201)."""
     _create_db(spark, db, location)
     schemas = cdm_schemas(version)
-    return {t: load_csv_table(spark, os.path.join(vocab_dir, t.upper() + ".csv"), db, t, schemas[t], fmt,
-                              sep="\t", date_fmt="yyyyMMdd") for t in VOCAB_TABLES}
+    out = {}
+    for t in VOCAB_TABLES:
+        path = os.path.join(vocab_dir, t.upper() + ".csv")
+        if t in OPTIONAL_VOCAB_TABLES and not os.path.exists(path):
+            continue
+        out[t] = load_csv_table(spark, path, db, t, schemas[t], fmt, sep="\t", date_fmt="yyyyMMdd")
+    return out
 
 
 def load_staging(spark, staging_dir, db, fmt="parquet", location=None):
     _create_db(spark, db, location)
-    return {t: load_csv_table(spark, os.path.join(staging_dir, f"{t}.csv"), db, t, cols, fmt)
-            for t, cols in staging.SCHEMAS.items()}
+    out = {}
+    for t, cols in staging.SCHEMAS.items():
+        path = os.path.join(staging_dir, f"{t}.csv")
+        if t == "stg_relation" and not os.path.exists(path):      # staging v1 (sin relaciones)
+            continue
+        out[t] = load_csv_table(spark, path, db, t, cols, fmt)
+    return out
 
 
 def _export(spark, query, cols, out_csv):
@@ -155,6 +167,8 @@ def export_staging(spark, db, out_dir):
     out = {}
     for t, cols in staging.SCHEMAS.items():
         names = [c for c, _ in cols]
+        if t == "stg_relation" and t not in {x.name for x in spark.catalog.listTables(db)}:   # staging v1
+            continue
         out[t] = _export(spark, f"SELECT {', '.join(names)} FROM {db}.{t}", names, os.path.join(out_dir, f"{t}.csv"))
     return out
 

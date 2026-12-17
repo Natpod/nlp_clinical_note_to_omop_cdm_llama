@@ -13,6 +13,7 @@ Uso: python3 tools/filter_athena.py /ruta/athena /ruta/salida [--extra-vocab LOC
 import argparse
 import csv
 import os
+import shutil
 import sys
 
 csv.field_size_limit(sys.maxsize)
@@ -71,6 +72,13 @@ def main():
     write("CONCEPT_RELATIONSHIP.csv", rh, rels)
     it = rows(os.path.join(a.src, "CONCEPT_SYNONYM.csv")); sh = next(it); sx = {c: i for i, c in enumerate(sh)}
     write("CONCEPT_SYNONYM.csv", sh, (r for r in it if r[sx["concept_id"]] in keep and r[sx["language_concept_id"]] in LANGS))
+    # Tablas pequeñas de referencia: se copian enteras (resuelven los concept_id de tipos de relación
+    # y de dominios para FACT_RELATIONSHIP)
+    for small in ("RELATIONSHIP.csv", "DOMAIN.csv"):
+        if os.path.exists(os.path.join(a.src, small)):
+            shutil.copyfile(os.path.join(a.src, small), os.path.join(a.dst, small))
+        else:
+            print(f"AVISO: falta {small} en {a.src}; FACT_RELATIONSHIP usará los identificadores de respaldo")
     print("listo:", a.dst)
 
 

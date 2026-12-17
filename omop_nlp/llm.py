@@ -46,8 +46,17 @@ class LocalLLM:
     def extract(self, note: str):
         return parse_items(self.complete(PROMPT.format(note=note)))
 
+    def relations(self, note: str, mentions, existing=()):
+        """Relaciones propuestas por el LLM ENTRE menciones ya ancladas (ver relations.py)."""
+        from .relations import ground_relations, llm_prompt
+        prompt, cands = llm_prompt(note, mentions)
+        if len(cands) < 2:
+            return []
+        items = [i for i in parse_items(self.complete(prompt), require_text=False) if "head" in i]
+        return ground_relations(items, cands, existing)
 
-def parse_items(content: str):
+
+def parse_items(content: str, require_text=True):
     m = re.search(r"\[.*\]", content, re.S)
     if not m:
         return []
@@ -55,7 +64,10 @@ def parse_items(content: str):
         items = json.loads(m.group(0))
     except json.JSONDecodeError:
         return []
-    return [i for i in items if isinstance(i, dict) and isinstance(i.get("text"), str) and i["text"].strip()]
+    items = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+    if not require_text:
+        return items
+    return [i for i in items if isinstance(i.get("text"), str) and i["text"].strip()]
 
 
 def ground(text, items, lexicon, existing):

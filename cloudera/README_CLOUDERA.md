@@ -20,12 +20,12 @@ datos dentro del clúster: lee las notas y escribe las tablas CDM.
 Elija una vía:
 
 - **Git interno** (GitLab o Bitbucket on-prem): *New Project → Git → URL interna*.
-- **Sin Git**: *New Project → Blank*. Después, en *Files → Upload*, suba `omop-nlp-airgap-0.3.0.tar.gz`
+- **Sin Git**: *New Project → Blank*. Después, en *Files → Upload*, suba `omop-nlp-airgap-0.4.0.tar.gz`
   y descomprímalo desde una sesión (*Terminal Access*):
   ```bash
   cd /home/cdsw
-  sha256sum omop-nlp-airgap-0.3.0.tar.gz            # compárelo con el hash del registro de transferencia
-  tar xzf omop-nlp-airgap-0.3.0.tar.gz --strip-components=1
+  sha256sum omop-nlp-airgap-0.4.0.tar.gz            # compárelo con el hash del registro de transferencia
+  tar xzf omop-nlp-airgap-0.4.0.tar.gz --strip-components=1
   sha256sum --quiet -c SHA256SUMS && python3 -m unittest discover -s tests
   ```
 
@@ -61,14 +61,19 @@ hdfs dfs -get -f /datos/omop/vocab_filtrado/* vocab/
 ### Disposición en Hive (con `--target-db omop_cdm`)
 
 ```
-omop_cdm_staging        staging NLP (stg_run, stg_note, stg_mention): independiente de la versión del CDM
+omop_cdm_staging        staging NLP (stg_run, stg_note, stg_mention, stg_relation): independiente de la versión del CDM
 omop_cdm_v54_a          ┐ tablas CDM v5.4 físicas, dos huecos (blue/green). Cada carga escribe en el
 omop_cdm_v54_b          ┘ hueco NO publicado: nunca toca lo que están leyendo los consumidores
-omop_vocab_20261201     vocabulario Athena (--vocab-db), versionado por fecha o hash, no por versión del CDM
+omop_vocab_20261201     vocabulario Athena (--vocab-db): concept, concept_relationship, concept_synonym,
+                        relationship y domain. Versionado por fecha o hash, no por versión del CDM
 omop_cdm                SÓLO VISTAS → hueco publicado + vocabulario. Impala, Atlas e informes leen de aquí.
                         Las propiedades omop.points_to y omop.vocab_points_to dicen a qué apuntan.
 ```
 
+- `fact_relationship` (relaciones entre entidades: indicación, efecto adverso, causa) se carga y se
+  publica como el resto de tablas, sin opciones nuevas. Para leer el tipo de relación por nombre, únala
+  con la vista `omop_cdm.relationship`; si el vocabulario cargado no trae `RELATIONSHIP.csv`, vuelva
+  a ejecutar el Job A con una descarga de Athena (que siempre la incluye).
 - **Publicar** (`--publish`) consiste en recrear las vistas de `omop_cdm` para que apunten al hueco recién cargado.
   **Solo se publica si pasan todos los checks de calidad.** Si alguno falla, lo cargado queda en el
   hueco no publicado para revisarlo, y los consumidores no notan nada.
@@ -173,8 +178,9 @@ Con **Spark 3.5 en modo local y metastore Hive embebido** se han probado estos e
 | Re-derivación desde `omop_cdm_staging` con `--publish` | Se carga y publica `_v54_b` |
 | Check de calidad en FAIL provocado (vocabulario sin mmHg) | Se carga en `_v54_a`, **no se publica**, las vistas siguen en `_v54_b` |
 | `--point-to omop_cdm_v54_a` | Vuelta atrás correcta; las vistas de vocabulario se conservan |
+| v0.4.0: carga con relaciones y re-derivación desde staging | `fact_relationship` (12 filas) en `_v54_a` y `_v54_b`; `stg_relation` en staging; `relationship` y `domain` en la base de vocabulario; JOIN `fact_relationship`–`relationship`–`drug_exposure`–`condition_occurrence` a través de las vistas |
 
-También se han probado el modo sin Spark (`--notes`), los 20 tests unitarios y el bundle.
+También se han probado el modo sin Spark (`--notes`), los tests unitarios y el bundle.
 
 ❌ **No se ha probado en un CML o CDP real**: ni el Spark Runtime Addon, ni YARN o Kerberos, ni
 `--format iceberg`, ni Impala leyendo las vistas creadas por Spark. Si Impala no pudiera leerlas,

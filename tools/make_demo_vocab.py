@@ -35,6 +35,9 @@ rows = [
  (437663, "Fever", "Condition", "SNOMED", "Clinical Finding", "S", "386661006", ["fiebre"]),
  (312437, "Dyspnea", "Condition", "SNOMED", "Clinical Finding", "S", "267036007", ["disnea"]),
  (77670, "Chest pain", "Condition", "SNOMED", "Clinical Finding", "S", "29857009", ["dolor torácico"]),
+ (80180, "Osteoarthritis", "Condition", "SNOMED", "Clinical Finding", "S", "396275006", ["artrosis", "osteoartrosis", "osteoartritis"]),
+ (192671, "Gastrointestinal hemorrhage", "Condition", "SNOMED", "Clinical Finding", "S", "74474003",
+  ["hemorragia digestiva", "hemorragia gastrointestinal", "sangrado digestivo"]),
  (4167217, "Family history of clinical finding", "Observation", "SNOMED", "Context-dependent", "S", "416471007", []),
  (4214956, "History of clinical finding in subject", "Observation", "SNOMED", "Context-dependent", "S", "417662000", []),
  # Fármacos (RxNorm Ingredient)
@@ -89,6 +92,22 @@ rows = [
 ]
 MAPS = [(2000000001, 201826)]
 
+# Filas REALES de las tablas RELATIONSHIP y DOMAIN del vocabulario OHDSI, verificadas contra
+# OHDSI/EunomiaDatasets GiBleed_5.5 (vocabulario v5.0 18-JAN-19). Ver vocab/PROVENANCE.md
+RELATIONSHIPS = [
+ ("Maps to", "Non-standard to Standard map (OMOP)", 0, 0, "Mapped from", 44818977),
+ ("Mapped from", "Standard to Non-standard map (OMOP)", 0, 0, "Maps to", 44818976),
+ ("May treat", "May treat (NDF-RT)", 1, 0, "May be treated by", 44818734),
+ ("May be treated by", "May be treated by (NDF-RT)", 1, 1, "May treat", 44818832),
+ ("Causes", "Causes (SNOMED)", 0, 0, "Caused by", 45754811),
+ ("Caused by", "Caused by (SNOMED)", 0, 0, "Causes", 45754810),
+ ("Has due to", "Has due to (SNOMED)", 0, 0, "Due to of", 44818780),
+ ("Due to of", "Due to of (SNOMED)", 0, 0, "Has due to", 44818878),
+]
+DOMAINS = [("Condition", "Condition", 19), ("Drug", "Drug", 13), ("Measurement", "Measurement", 21),
+           ("Observation", "Observation", 27), ("Procedure", "Procedure", 10), ("Visit", "Visit", 8),
+           ("Metadata", "Metadata", 7), ("Relationship", "Relationship", 31)]
+
 out = sys.argv[1] if len(sys.argv) > 1 else "vocab"
 os.makedirs(out, exist_ok=True)
 def w(name, header, data):
@@ -103,4 +122,7 @@ w("CONCEPT_SYNONYM.csv", ["concept_id","concept_synonym_name","language_concept_
 rel = [(r[0], r[0], "Maps to") for r in rows if r[5] == "S"] + [(a, b, "Maps to") for a, b in MAPS]
 w("CONCEPT_RELATIONSHIP.csv", ["concept_id_1","concept_id_2","relationship_id","valid_start_date","valid_end_date","invalid_reason"],
   [(a, b, r, "19700101", "20991231", "") for a, b, r in rel])
-print(f"vocabulario demo escrito en {out}: {len(rows)} conceptos")
+w("RELATIONSHIP.csv", ["relationship_id","relationship_name","is_hierarchical","defines_ancestry",
+                        "reverse_relationship_id","relationship_concept_id"], RELATIONSHIPS)
+w("DOMAIN.csv", ["domain_id","domain_name","domain_concept_id"], DOMAINS)
+print(f"vocabulario demo escrito en {out}: {len(rows)} conceptos, {len(RELATIONSHIPS)} relaciones, {len(DOMAINS)} dominios")

@@ -47,6 +47,14 @@ Enfermedad actual: disnea y sibilancias desde hace 2 días tras infección respi
 Exploración física: SatO2 95 %, FC 88 lpm, Tª 36,8 ºC.
 Juicio clínico: Exacerbación de asma leve.
 Tratamiento: salbutamol 2 inhalaciones cada 4-6 h. Budesonida 200 mcg cada 12 h inhalada."""),
+ (6, "PAC-0005", "F", 1950, "ER", "2026-11-20", "Urgencias - Digestivo",
+"""Paciente: Rosa Martín Gil. NHC: 4440001.
+Motivo de consulta: melenas de 24 horas.
+Antecedentes personales: artrosis en tratamiento con ibuprofeno. HTA en tratamiento con enalapril.
+Enfermedad actual: hemorragia digestiva secundaria a ibuprofeno. Fiebre secundaria a neumonía. No disnea.
+Analítica: hemoglobina 8,9 g/dL.
+Juicio clínico: Hemorragia digestiva alta por AINE.
+Tratamiento: suspender ibuprofeno. Paracetamol 1 g cada 8 h para la artrosis."""),
 ]
 with open(os.path.join(out, "notes.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
@@ -79,7 +87,26 @@ gold = [
  (5,C,317009,"present",""),(5,C,320128,"family",""),(5,C,312437,"present",""),(5,C,437663,"negated",""),
  (5,M,40762499,"present","95"),(5,M,3027018,"present","88"),(5,M,3020891,"present","36.8"),
  (5,D,1154343,"present",""),
+ (6,C,80180,"present",""),(6,C,320128,"present",""),(6,C,192671,"present",""),(6,C,437663,"present",""),
+ (6,C,255848,"present",""),(6,C,312437,"negated",""),
+ (6,M,3000963,"present","8.9"),
+ (6,D,1177480,"present",""),(6,D,1341927,"present",""),(6,D,1125315,"present",""),
 ]
 with open(os.path.join(out, "gold.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f); w.writerow(["note_source_id","domain","concept_id","assertion","value"]); w.writerows(gold)
+# Gold de RELACIONES: (nota, tipo, concepto origen, concepto destino)
+#   indication    fármaco -> diagnóstico que trata      ("X en tratamiento con Y", "Y para X", "Y si X")
+#   adverse_effect fármaco -> diagnóstico que causa     ("X secundaria a Y", "Y provoca X")
+#   due_to        diagnóstico -> diagnóstico causa      ("X secundaria a Z", "X en contexto de Z")
+gold_rel = [
+ (2, "indication", 43013024, 313217),   # Fibrilación auricular en tratamiento con apixabán
+ (2, "indication", 1125315, 437663),    # Paracetamol ... si fiebre (fiebre hipotética: sólo staging)
+ (6, "indication", 1177480, 80180),     # artrosis en tratamiento con ibuprofeno
+ (6, "indication", 1341927, 320128),    # HTA en tratamiento con enalapril
+ (6, "adverse_effect", 1177480, 192671),  # hemorragia digestiva secundaria a ibuprofeno
+ (6, "due_to", 437663, 255848),         # Fiebre secundaria a neumonía
+ (6, "indication", 1125315, 80180),     # Paracetamol ... para la artrosis
+]
+with open(os.path.join(out, "gold_relations.csv"), "w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f); w.writerow(["note_source_id","relation_type","concept_id_1","concept_id_2"]); w.writerows(gold_rel)
 print(f"{len(notes)} notas, {len(gold)} anotaciones gold en {out}")
