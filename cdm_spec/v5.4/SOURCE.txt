@@ -1,0 +1,5 @@
+Fuente : https://github.com/OHDSI/CommonDataModel (inst/csv), licencia Apache-2.0
+Ref    : b90ae94430e9a266891890a549ac188137fd7f00
+Fecha  : 2026-12-17T11:17:30Z
+8088e8473c35b9b48631cd690414ea8d8888d4ddc8b7a107f427e2cf8b5d9948  OMOP_CDMv5.4_Field_Level.csv
+a11d952ada4678dc93ee953914e212bf43b0481caeaf8d141724b43637fb8ad9  OMOP_CDMv5.4_Table_Level.csv

@@ -1,0 +1,57 @@
+concept_id	concept_name	domain_id	vocabulary_id	concept_class_id	standard_concept	concept_code	valid_start_date	valid_end_date	invalid_reason
+201826	Type 2 diabetes mellitus	Condition	SNOMED	Clinical Finding	S	44054006	19700101	20991231	
+2000000001	DM2 (abreviatura local)	Condition	LOCAL_ES	Abreviatura		DM2	19700101	20991231	
+320128	Essential hypertension	Condition	SNOMED	Clinical Finding	S	59621000	19700101	20991231	
+432867	Hyperlipidemia	Condition	SNOMED	Clinical Finding	S	55822004	19700101	20991231	
+4329847	Myocardial infarction	Condition	SNOMED	Clinical Finding	S	22298006	19700101	20991231	
+4112853	Malignant tumor of breast	Condition	SNOMED	Clinical Finding	S	254837009	19700101	20991231	
+255573	Chronic obstructive lung disease	Condition	SNOMED	Clinical Finding	S	13645005	19700101	20991231	
+313217	Atrial fibrillation	Condition	SNOMED	Clinical Finding	S	49436004	19700101	20991231	
+316139	Heart failure	Condition	SNOMED	Clinical Finding	S	84114007	19700101	20991231	
+46271022	Chronic kidney disease	Condition	SNOMED	Clinical Finding	S	709044004	19700101	20991231	
+255848	Pneumonia	Condition	SNOMED	Clinical Finding	S	233604007	19700101	20991231	
+317009	Asthma	Condition	SNOMED	Clinical Finding	S	195967001	19700101	20991231	
+437663	Fever	Condition	SNOMED	Clinical Finding	S	386661006	19700101	20991231	
+312437	Dyspnea	Condition	SNOMED	Clinical Finding	S	267036007	19700101	20991231	
+77670	Chest pain	Condition	SNOMED	Clinical Finding	S	29857009	19700101	20991231	
+4167217	Family history of clinical finding	Observation	SNOMED	Context-dependent	S	416471007	19700101	20991231	
+4214956	History of clinical finding in subject	Observation	SNOMED	Context-dependent	S	417662000	19700101	20991231	
+1503297	metformin	Drug	RxNorm	Ingredient	S	6809	19700101	20991231	
+1341927	enalapril	Drug	RxNorm	Ingredient	S	3827	19700101	20991231	
+1308216	lisinopril	Drug	RxNorm	Ingredient	S	29046	19700101	20991231	
+1545958	atorvastatin	Drug	RxNorm	Ingredient	S	83367	19700101	20991231	
+1112807	aspirin	Drug	RxNorm	Ingredient	S	1191	19700101	20991231	
+1307046	metoprolol	Drug	RxNorm	Ingredient	S	6918	19700101	20991231	
+1177480	ibuprofen	Drug	RxNorm	Ingredient	S	5640	19700101	20991231	
+43013024	apixaban	Drug	RxNorm	Ingredient	S	1364430	19700101	20991231	
+1154343	albuterol	Drug	RxNorm	Ingredient	S	435	19700101	20991231	
+1125315	acetaminophen	Drug	RxNorm	Ingredient	S	161	19700101	20991231	
+956874	furosemide	Drug	RxNorm	Ingredient	S	4603	19700101	20991231	
+3004410	Hemoglobin A1c/Hemoglobin.total in Blood	Measurement	LOINC	Lab Test	S	4548-4	19700101	20991231	
+3004249	Systolic blood pressure	Measurement	LOINC	Clinical Observation	S	8480-6	19700101	20991231	
+3012888	Diastolic blood pressure	Measurement	LOINC	Clinical Observation	S	8462-4	19700101	20991231	
+3027018	Heart rate	Measurement	LOINC	Clinical Observation	S	8867-4	19700101	20991231	
+3025315	Body weight	Measurement	LOINC	Clinical Observation	S	29463-7	19700101	20991231	
+3020891	Body temperature	Measurement	LOINC	Clinical Observation	S	8310-5	19700101	20991231	
+3016723	Creatinine [Mass/volume] in Serum or Plasma	Measurement	LOINC	Lab Test	S	2160-0	19700101	20991231	
+3000963	Hemoglobin [Mass/volume] in Blood	Measurement	LOINC	Lab Test	S	718-7	19700101	20991231	
+40762499	Oxygen saturation in Arterial blood by Pulse oximetry	Measurement	LOINC	Clinical Observation	S	59408-5	19700101	20991231	
+3028437	Cholesterol in LDL [Mass/volume] in Serum or Plasma by calculation	Measurement	LOINC	Lab Test	S	13457-7	19700101	20991231	
+8554	percent	Unit	UCUM	Unit	S	%	19700101	20991231	
+8876	millimeter mercury column	Unit	UCUM	Unit	S	mm[Hg]	19700101	20991231	
+8541	per minute	Unit	UCUM	Unit	S	/min	19700101	20991231	
+9529	kilogram	Unit	UCUM	Unit	S	kg	19700101	20991231	
+586323	degree Celsius	Unit	UCUM	Unit	S	Cel	19700101	20991231	
+8840	milligram per deciliter	Unit	UCUM	Unit	S	mg/dL	19700101	20991231	
+8713	gram per deciliter	Unit	UCUM	Unit	S	g/dL	19700101	20991231	
+8507	MALE	Gender	Gender	Gender	S	M	19700101	20991231	
+8532	FEMALE	Gender	Gender	Gender	S	F	19700101	20991231	
+9201	Inpatient Visit	Visit	Visit	Visit	S	IP	19700101	20991231	
+9202	Outpatient Visit	Visit	Visit	Visit	S	OP	19700101	20991231	
+9203	Emergency Room Visit	Visit	Visit	Visit	S	ER	19700101	20991231	
+32817	EHR	Type Concept	Type Concept	Type Concept	S	OMOP4976890	19700101	20991231	
+32858	NLP	Type Concept	Type Concept	Type Concept	S	OMOP4976931	19700101	20991231	
+4132161	Oral	Route	SNOMED	Qualifier Value	S	26643006	19700101	20991231	
+4171047	Intravenous	Route	SNOMED	Qualifier Value	S	47625008	19700101	20991231	
+4142048	Subcutaneous	Route	SNOMED	Qualifier Value	S	34206005	19700101	20991231	
+45956874	Inhalation	Route	SNOMED	Qualifier Value	S	447694001	19700101	20991231	

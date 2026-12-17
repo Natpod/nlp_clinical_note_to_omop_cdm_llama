@@ -1,0 +1,25 @@
+{
+  "paths": {
+    "notes": "(lo fija cml_job.py)",
+    "vocab_dir": "vocab",
+    "output_dir": "(lo fija cml_job.py: disco local del pod)",
+    "gold": ""
+  },
+  "cdm_version": "5.4",
+  "offline_strict": true,
+  "deid": true,
+  "pseudonymization_salt_env": "OMOP_NLP_SALT",
+  "vocabulary": {
+    "vocabularies": ["SNOMED", "RxNorm", "RxNorm Extension", "LOINC", "UCUM", "LOCAL_ES"],
+    "synonym_languages": [4182511, 4180186]
+  },
+  "llm": {
+    "enabled": false,
+    "base_url": "http://127.0.0.1:8080/v1",
+    "model": "modelo-local",
+    "timeout_s": 120,
+    "allow_non_local": false
+  },
+  "cdm_source_name": "Hospital - NLP notas clínicas",
+  "cdm_holder": "local"
+}

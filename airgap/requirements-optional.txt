@@ -1,0 +1,2 @@
+# Vacío a propósito: el prototipo sólo usa la biblioteca estándar de Python.
+# Ejemplos si se escala: duckdb==1.1.3  /  psycopg[binary]==3.2.3
