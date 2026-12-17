@@ -77,8 +77,8 @@ class TestAirgap(unittest.TestCase):
     def test_outbound_blocked(self):
         with self.assertRaises(OfflineViolation):
             socket.create_connection(("example.org", 443), timeout=2)
-        with self.assertRaises(OfflineViolation):
-            socket.socket().connect(("8.8.8.8", 53))
+        with socket.socket() as s, self.assertRaises(OfflineViolation):
+            s.connect(("8.8.8.8", 53))
 
     def test_llm_must_be_local(self):
         from omop_nlp.llm import LocalLLM
@@ -168,6 +168,7 @@ class TestStagingAndVersioning(unittest.TestCase):
         con = sqlite3.connect(os.path.join(self.tmp, "a", "cdm_v54", "omop_cdm.sqlite"))
         con.execute("UPDATE condition_occurrence SET condition_concept_id=1503297 WHERE condition_occurrence_id=1")  # metformina
         res = data_quality(con, CdmSpec("5.4"), WRITERS["5.4"].TABLES + EXTENSION_TABLES)
+        con.close()
         failed = [d["check"] for d in res if d["status"] == "FAIL"]
         self.assertIn("[spec] condition_occurrence.condition_concept_id ∈ dominio Condition (o 0)", failed)
 
@@ -206,6 +207,7 @@ class TestEndToEnd(unittest.TestCase):
         self.assertEqual(con.execute("SELECT COUNT(*) FROM condition_occurrence WHERE condition_concept_id=4329847").fetchone()[0], 1)
         self.assertEqual(con.execute("SELECT COUNT(*) FROM observation WHERE observation_concept_id=4167217").fetchone()[0], 4)
         self.assertIsNone(con.execute("SELECT 1 FROM note WHERE note_text LIKE '%Pérez%'").fetchone())
+        con.close()
 
     def test_llm_path_with_local_fake_server(self):
         from omop_nlp.llm import LocalLLM
@@ -218,6 +220,7 @@ class TestEndToEnd(unittest.TestCase):
             self.assertIn("Troponina", [u.text for u in un])                   # propuesta LLM no normalizable
         finally:
             srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

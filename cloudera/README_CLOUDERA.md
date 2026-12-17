@@ -20,14 +20,20 @@ datos dentro del clúster: lee las notas y escribe las tablas CDM.
 Elija una vía:
 
 - **Git interno** (GitLab o Bitbucket on-prem): *New Project → Git → URL interna*.
-- **Sin Git**: *New Project → Blank*. Después, en *Files → Upload*, suba `omop-nlp-airgap-0.2.0.tar.gz`
+- **Sin Git**: *New Project → Blank*. Después, en *Files → Upload*, suba `omop-nlp-airgap-0.3.0.tar.gz`
   y descomprímalo desde una sesión (*Terminal Access*):
   ```bash
   cd /home/cdsw
-  sha256sum omop-nlp-airgap-0.2.0.tar.gz            # compárelo con el hash del registro de transferencia
-  tar xzf omop-nlp-airgap-0.2.0.tar.gz --strip-components=1
+  sha256sum omop-nlp-airgap-0.3.0.tar.gz            # compárelo con el hash del registro de transferencia
+  tar xzf omop-nlp-airgap-0.3.0.tar.gz --strip-components=1
   sha256sum --quiet -c SHA256SUMS && python3 -m unittest discover -s tests
   ```
+
+**Red con proxy o mirror.** La obtención de recursos (especificación CDM, vocabulario,
+modelo LLM) se hace en el lado conectado con `tools/fetch_assets.py`, que respeta `HTTP_PROXY`,
+`NO_PROXY` y `OMOP_MIRRORS` y, si no hay acceso, usa las copias del repositorio (ver
+`docs/RED_PROXY_MIRROR.md`). Los Jobs de CML no necesitan salir a la red: aunque el workspace
+defina variables de proxy, el NLP se ejecuta con la guarda air-gap y el LLM nunca usa el proxy.
 
 **Vocabulario.** No suba la descarga completa de Athena, que pesa varios GB y no cabe bien
 en la RAM de un pod. En el lado conectado, redúzcala antes de crear el bundle:

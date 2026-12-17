@@ -1,6 +1,6 @@
 # Gestión de cambios de versión del OMOP CDM
 
-> **Estado (v0.2.0):** los pasos 1 a 3 de la [hoja de ruta](#7-hoja-de-ruta-de-implementación) están
+> **Estado (desde v0.2.0):** los pasos 1 a 3 de la [hoja de ruta](#7-hoja-de-ruta-de-implementación) están
 > implementados y el 4 lo está en su forma básica. El prototipo escribe **CDM v5.4**; añadir una
 > versión consiste en añadir su especificación y su writer (ver *Cómo añadir una versión del CDM*, al final).
 

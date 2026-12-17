@@ -18,7 +18,8 @@
     "base_url": "http://127.0.0.1:8080/v1",
     "model": "modelo-local",
     "timeout_s": 120,
-    "allow_non_local": false
+    "allow_non_local": false,
+    "use_proxy": false
   },
   "cdm_source_name": "Prototipo NLP notas clínicas",
   "cdm_holder": "local"

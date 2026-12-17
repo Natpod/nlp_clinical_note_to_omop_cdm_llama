@@ -1,0 +1,44 @@
+{
+  "_doc": "Recursos externos del proyecto. Orden de resolución: mirrors (OMOP_MIRRORS) -> origen vía proxy (HTTP(S)_PROXY / NO_PROXY) -> copia local existente en 'dest'. Con sha256 se verifica tanto lo descargado como la copia local. Ver docs/RED_PROXY_MIRROR.md",
+  "assets": [
+    {
+      "name": "cdm_spec_v5.4_field",
+      "url": "https://raw.githubusercontent.com/OHDSI/CommonDataModel/b90ae94430e9a266891890a549ac188137fd7f00/inst/csv/OMOP_CDMv5.4_Field_Level.csv",
+      "dest": "cdm_spec/v5.4/OMOP_CDMv5.4_Field_Level.csv",
+      "sha256": "8088e8473c35b9b48631cd690414ea8d8888d4ddc8b7a107f427e2cf8b5d9948",
+      "required": true
+    },
+    {
+      "name": "cdm_spec_v5.4_table",
+      "url": "https://raw.githubusercontent.com/OHDSI/CommonDataModel/b90ae94430e9a266891890a549ac188137fd7f00/inst/csv/OMOP_CDMv5.4_Table_Level.csv",
+      "dest": "cdm_spec/v5.4/OMOP_CDMv5.4_Table_Level.csv",
+      "sha256": "a11d952ada4678dc93ee953914e212bf43b0481caeaf8d141724b43637fb8ad9",
+      "required": true
+    },
+    {
+      "name": "athena_vocab",
+      "enabled": false,
+      "url": "",
+      "dest": "vocab_full",
+      "extract": "zip",
+      "sha256": "",
+      "_doc": "Athena exige cuenta y licencias: descargue el zip a mano, publíquelo en su mirror interno y ponga aquí su URL (y sha256). Después: python3 tools/filter_athena.py vocab_full vocab_filtrado"
+    },
+    {
+      "name": "llm_model_gguf",
+      "enabled": false,
+      "url": "",
+      "dest": "models/modelo.gguf",
+      "sha256": "",
+      "_doc": "Modelo GGUF para llama-server desde su mirror de modelos (p.ej. proxy de Hugging Face en Artifactory/Nexus). Fije sha256."
+    },
+    {
+      "name": "llama_server",
+      "enabled": false,
+      "url": "",
+      "dest": "models/llama-server.zip",
+      "sha256": "",
+      "_doc": "Binario de llama.cpp (release) para la plataforma destino, desde su mirror de GitHub releases."
+    }
+  ]
+}

@@ -10,6 +10,11 @@ VERSION="$(python3 -c 'import sys; sys.path.insert(0, "'"$ROOT"'"); import omop_
 OUT="$ROOT/dist/omop-nlp-airgap-$VERSION"
 rm -rf "$OUT" && mkdir -p "$OUT"
 
+# 0. Recursos externos vía mirror interno / proxy (HTTP_PROXY, http_proxy, NO_PROXY, no_proxy,
+#    OMOP_MIRRORS...). Si no hay acceso se usan las copias locales actuales, verificadas por sha256.
+#    Ver docs/RED_PROXY_MIRROR.md
+python3 "$ROOT/tools/fetch_assets.py" --report "$OUT/ASSETS_PROVENANCE.json"
+
 cp -r "$ROOT/omop_nlp" "$ROOT/tests" "$ROOT/tools" "$ROOT/airgap" "$ROOT/cloudera" "$ROOT/cdm_spec" "$OUT/"
 cp "$ROOT/run_pipeline.py" "$ROOT/config.json" "$ROOT/README.md" "$OUT/" && cp -r "$ROOT/docs" "$OUT/"
 mkdir -p "$OUT/data" && cp "$ROOT"/data/*.csv "$OUT/data/"   # datos sintéticos de prueba
@@ -24,6 +29,9 @@ if [[ -n "${2:-}" ]]; then mkdir -p "$OUT/models" && cp "$2" "$OUT/models/"; fi
 # El núcleo NO tiene dependencias de terceros (sólo stdlib de Python >= 3.10).
 # Si se añaden (p.ej. duckdb, psycopg), descargar las wheels para la plataforma destino:
 if [[ -s "$ROOT/airgap/requirements-optional.txt" ]] && grep -qv '^\s*#' "$ROOT/airgap/requirements-optional.txt"; then
+  # Proxy normalizado (HTTPS derivado de HTTP_PROXY si hace falta) y CA corporativa.
+  # Para un mirror de PyPI (Nexus/Artifactory/devpi) exporte PIP_INDEX_URL antes de ejecutar.
+  eval "$(python3 "$ROOT/tools/fetch_assets.py" --print-env)"
   python3 -m pip download -r "$ROOT/airgap/requirements-optional.txt" -d "$OUT/wheelhouse" \
     --only-binary=:all: --platform manylinux2014_x86_64 --python-version 3.12
 fi

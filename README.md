@@ -20,7 +20,7 @@ en **español** y los carga en un **OMOP CDM v5.4**, sin ninguna llamada de red.
 ```bash
 export OMOP_NLP_SALT='una-sal-larga-y-secreta'   # pseudonimización de person_source_value
 python3 run_pipeline.py --config config.json
-python3 -m unittest discover -s tests            # 20 tests (bloqueo de red, LLM falso, spec, re-derivación)
+python3 -m unittest discover -s tests            # 33 tests (bloqueo de red, LLM falso, spec, re-derivación, proxy/mirror)
 
 # Re-derivar el CDM desde el staging, SIN volver a ejecutar el NLP
 # (cambio de versión del CDM o de las reglas de derivación):
@@ -133,6 +133,9 @@ Ambos están corregidos.
 6. **LLM local**: ver `airgap/llm_local.md`.
 7. **Cloudera (CML / CDP)** sin registro Docker: ver `cloudera/README_CLOUDERA.md`.
 8. **Cambios de versión del CDM**: ver `docs/VERSIONADO_CDM.md`.
+9. **Red local con proxy o mirror interno** (`HTTP_PROXY`, `NO_PROXY`…): ver `docs/RED_PROXY_MIRROR.md`.
+   `make_bundle.sh` obtiene la especificación y demás recursos vía mirror o proxy, y si no hay acceso
+   usa las copias del repositorio verificadas por sha256.
 
 Con el vocabulario completo de Athena, el loader lee en streaming y filtra por
 `vocabulary.vocabularies` y `vocabulary.synonym_languages` (4182511 = español, 4180186 = inglés).
@@ -152,17 +155,18 @@ omop_nlp/
   context.py    negación, incertidumbre, familiar, histórico, suspendido
   llm.py        extractor LLM local opcional (stdlib urllib) con anclaje y normalización
   offline.py    guarda de red en el proceso
+  netconfig.py  proxy/NO_PROXY/mirrors/CA corporativa (y el LLM nunca por proxy)
   staging.py    contrato del staging NLP (STAGING_VERSION)
   cdm_spec.py   lector de la especificación oficial: DDL, tipos Spark, validación de filas
   writers/      un writer por versión del CDM (cdm54.py) + materialización validada
   pipeline.py   orquestación: extract() → staging → writer → QA
   qa.py         checks (generados desde la spec + propios), evaluación P/R/F1, exportación CSV
 cdm_spec/v5.4/  especificación oficial OHDSI (Field/Table Level CSV, Apache-2.0) + SOURCE.txt con commit y hashes
-docs/           VERSIONADO_CDM.md
-tools/          vocabulario demo, notas sintéticas, filter_athena.py, fetch_cdm_spec.sh
+docs/           VERSIONADO_CDM.md, RED_PROXY_MIRROR.md
+tools/          vocabulario demo, notas sintéticas, filter_athena.py, fetch_assets.py + assets.json, fetch_cdm_spec.sh
 airgap/         make_bundle.sh, install_offline.sh, Dockerfile, llm_local.md
 cloudera/       job CML / edge node: Hive → NLP → tablas CDM en Hive (ver cloudera/README_CLOUDERA.md)
-tests/          20 tests unitarios y end-to-end
+tests/          33 tests unitarios y end-to-end
 ```
 
 ## Limitaciones y camino a producción

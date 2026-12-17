@@ -11,6 +11,7 @@ import re
 import urllib.parse
 import urllib.request
 
+from .netconfig import NetConfig
 from .ner import Mention
 from .offline import _is_local
 from .textutil import fold
@@ -25,18 +26,21 @@ TYPE2DOMAIN = {"condition": "Condition", "drug": "Drug", "measurement": "Measure
 
 
 class LocalLLM:
-    def __init__(self, base_url, model, timeout_s=120, allow_non_local=False):
+    def __init__(self, base_url, model, timeout_s=120, allow_non_local=False, use_proxy=False):
         host = urllib.parse.urlparse(base_url).hostname
         if not allow_non_local and not _is_local(host):
             raise ValueError(f"El endpoint LLM debe ser local en modo air-gap (recibido: {host})")
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model, self.timeout = model, timeout_s
+        # El prompt contiene texto clínico: por defecto JAMÁS pasa por un proxy, aunque haya
+        # http_proxy/HTTP_PROXY en el entorno y el host no esté en no_proxy (urllib sí lo usaría).
+        self._opener = NetConfig().opener(self.url, use_proxy=use_proxy)
 
     def complete(self, prompt: str) -> str:
         body = json.dumps({"model": self.model, "temperature": 0,
                            "messages": [{"role": "user", "content": prompt}]}).encode()
         req = urllib.request.Request(self.url, data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+        with self._opener.open(req, timeout=self.timeout) as r:
             return json.load(r)["choices"][0]["message"]["content"]
 
     def extract(self, note: str):

@@ -27,7 +27,8 @@ def main():
     if (a.llm or cfg["llm"].get("enabled")) and not a.from_staging:
         from omop_nlp.llm import LocalLLM
         c = cfg["llm"]
-        llm = LocalLLM(c["base_url"], c["model"], c.get("timeout_s", 120), c.get("allow_non_local", False))
+        llm = LocalLLM(c["base_url"], c["model"], c.get("timeout_s", 120), c.get("allow_non_local", False),
+                       c.get("use_proxy", False))
         print(f"LLM local: {c['base_url']} ({c['model']})")
 
     from omop_nlp.pipeline import run

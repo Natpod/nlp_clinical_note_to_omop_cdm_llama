@@ -7,7 +7,7 @@ import ipaddress
 import socket
 
 
-class OfflineViolation(RuntimeError):
+class OfflineViolation(PermissionError):   # OSError: los clientes cierran el socket y lo tratan como fallo de red
     pass
 
 
